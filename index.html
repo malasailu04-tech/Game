@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DeutschWald — Mobile-First German Learning App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            forest: {
+              50: '#f2f9f5',
+              100: '#e0f1e7',
+              600: '#1f6f4a',
+              700: '#18593c',
+              800: '#144831',
+              900: '#0f3826',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #dceee3 0%, #c4decb 55%, #a8cbb3 100%);
+    }
+
+    /* Mobile-first viewport shell: fills mobile screen, centered phone frame on larger screens */
+    #app-shell {
+      height: 100dvh;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #f7fbf8;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(15, 56, 38, 0.22);
+    }
+
+    @media (min-width: 520px) {
+      body {
+        padding: 12px 0;
+      }
+      #app-shell {
+        height: calc(100dvh - 24px);
+        border-radius: 28px;
+        border: 1px solid rgba(24, 89, 60, 0.16);
+      }
+    }
+
+    #workspace-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(24, 89, 60, 0.25) transparent;
+    }
+
+    @keyframes micPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 9px rgba(220, 38, 38, 0);
+      }
+    }
+
+    .mic-listening {
+      animation: micPulse 1.35s infinite;
+    }
+
+    @keyframes badgePop {
+      0% { transform: scale(0.92); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .badge-pop {
+      animation: badgePop 0.45s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Fixed Top Header -->
+    <header id="app-header" class="shrink-0 bg-gradient-to-r from-forest-900 via-forest-800 to-forest-700 text-white px-3.5 pt-2.5 pb-2.5 shadow-md z-20">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-base shrink-0" aria-hidden="true">
+            🌳
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm font-extrabold tracking-tight truncate">DeutschWald</h1>
+              <span id="register-pill" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-400/90 text-slate-900 shrink-0">
+                du · Slang
+              </span>
+            </div>
+            <p id="header-subtitle" class="text-[11px] text-emerald-100/90 truncate">
+              Olli the Owl · Everyday &amp; Slang
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="bg-black/25 rounded-xl px-2 py-1 text-right leading-tight">
+            <div id="header-xp" class="text-[11px] font-extrabold text-amber-300">0 XP</div>
+            <div id="header-streak" class="text-[9px] text-emerald-100/80">🔥 1d</div>
+          </div>
+          <button
+            id="open-settings-btn"
+            type="button"
+            aria-label="Open Audio and Voice Settings"
+            class="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition flex items-center justify-center text-sm font-semibold"
+          >
+            🎛️
+          </button>
+        </div>
+      </div>
+
+      <!-- Dual Mascot Switcher (Olli Owl vs Robo-7) -->
+      <div class="grid grid-cols-2 gap-1.5 mt-2" role="group" aria-label="Choose German Coach">
+        <button
+          id="mascot-owl-btn"
+          type="button"
+          class="min-h-[40px] px-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.98]"
+        >
+          <span class="text-base leading-none" aria-hidden="true">🦉</span>
+          <span class="truncate">Olli (Informal)</span>
+        </button>
+        <button
+          id="mascot-robot-btn"
+          type="button"
+          class="min-h-[40px] px-2.5 rounded-xl bg-white/10 text-emerald-50 hover:bg-white/20 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
+        >
+          <span class="text-base leading-none" aria-hidden="true">🤖</span>
+          <span class="truncate">Robo-7 (Formal)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast / Feedback Banner -->
+    <div id="toast-banner" class="hidden shrink-0 px-3 py-1.5 text-[11px] font-semibold text-center transition-all z-20"></div>
+
+    <!-- Scrollable Main Workspace -->
+    <main id="workspace-scroll" class="px-3 py-2.5 space-y-3">
+      <!-- Compact Trail & XP Strip -->
+      <section aria-label="Forest Trail Progress" class="bg-white rounded-2xl p-2.5 border border-emerald-900/10 shadow-2xs">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span id="trail-milestone-label" class="text-[11px] font-bold text-forest-800 truncate">
+            🌱 Milestone 1: Seedling Glade
+          </span>
+          <span id="trail-progress-text" class="text-[10px] font-bold text-slate-500 shrink-0">
+            0 / 120 XP
+          </span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-emerald-100 overflow-hidden">
+          <div id="trail-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-forest-700 rounded-full transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 1: ROLEPLAY CHAT -->
+      <section id="tab-chat" class="tab-panel space-y-2.5" aria-label="Two-Way Roleplay Chat">
+        <!-- Scenario & Audio Quick Controls -->
+        <div class="bg-white rounded-2xl p-2.5 border border-emerald-900/10 shadow-2xs space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="scenario-select" class="text-[11px] font-bold text-slate-600 shrink-0">Scene:</label>
+            <select
+              id="scenario-select"
+              class="flex-1 min-w-0 min-h-[34px] rounded-xl bg-forest-50 border border-emerald-900/15 px-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600"
+            >
+              <option value="greeting">1. Greeting &amp; Check-in</option>
+              <option value="officer_report">2. Reporting to a Higher Officer</option>
+              <option value="clarification">3. Asking for Clarification</option>
+            </select>
+            <button
+              id="reset-chat-btn"
+              type="button"
+              class="min-h-[34px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0 active:scale-95 transition"
+            >
+              Reset
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-1.5 pt-0.5">
+            <button
+              id="speed-toggle-btn"
+              type="button"
+              class="min-h-[32px] px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-forest-800 text-[11px] font-bold transition"
+            >
+              🐢 Speed: 1.00x
+            </button>
+            <button
+              id="english-toggle-btn"
+              type="button"
+              class="min-h-[32px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition"
+            >
+              🌐 EN: ON
+            </button>
+            <button
+              id="replay-last-btn"
+              type="button"
+              class="min-h-[32px] px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold transition"
+            >
+              🔊 Replay
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Messages Feed -->
+        <div id="chat-feed" class="bg-white rounded-2xl p-3 border border-emerald-900/10 shadow-2xs space-y-2.5 min-h-[220px] max-h-[320px] overflow-y-auto">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Suggested Quick Replies -->
+        <div id="quick-replies" class="flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Quick reply suggestions">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Two-Way Input: Text + Speech-to-Text Mic -->
+        <div class="bg-white rounded-2xl p-2 border border-emerald-900/10 shadow-2xs space-y-1.5">
+          <div class="flex items-center gap-1.5">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Type German or tap mic to speak..."
+              class="flex-1 min-w-0 min-h-[42px] rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600"
+            />
+            <button
+              id="mic-btn"
+              type="button"
+              aria-label="Speak German with microphone"
+              class="min-h-[42px] min-w-[44px] px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1 shrink-0 active:scale-95 transition"
+            >
+              <span>🎙️</span>
+              <span id="mic-label">Speak</span>
+            </button>
+            <button
+              id="send-chat-btn"
+              type="button"
+              class="min-h-[42px] px-3.5 rounded-xl bg-forest-700 hover:bg-forest-800 text-white font-bold text-xs shrink-0 active:scale-95 transition"
+            >
+              Send
+            </button>
+          </div>
+          <div id="stt-status" class="text-[10px] text-slate-500 px-1 truncate">
+            Web Speech API ready · Tap 🎙️ to speak German (de-DE)
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MINI-GAMES (COLOR ARTICLE SORTER) -->
+      <section id="tab-games" class="tab-panel hidden space-y-2.5" aria-label="Color Article Sorter Mini-Game">
+        <div class="bg-white rounded-2xl p-3.5 border border-emerald-900/10 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-forest-800">
+                Mini-Game · 5-Year-Old Color Logic
+              </span>
+              <h2 class="text-sm font-extrabold text-slate-900 mt-1">Color Article Sorter</h2>
+            </div>
+            <div class="text-right">
+              <div id="game-score-label" class="text-xs font-extrabold text-forest-700">Score: 0</div>
+              <div id="game-streak-label" class="text-[10px] font-semibold text-slate-500">Streak: 0</div>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Listen to the German noun and pick its color-coded article:
+            <span class="font-bold text-blue-600">der (Blue)</span>,
+            <span class="font-bold text-rose-600">die (Red)</span>, or
+            <span class="font-bold text-emerald-600">das (Green)</span>.
+          </p>
+
+          <!-- Prompt Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-forest-50 to-emerald-100/70 border border-emerald-900/10 p-4 text-center space-y-2">
+            <div id="article-emoji" class="text-4xl leading-none" aria-hidden="true">🪖</div>
+            <div id="article-noun" class="text-xl font-extrabold text-slate-900">Befehl</div>
+            <div id="article-meaning" class="text-xs font-medium text-slate-600">order / command</div>
+            <button
+              id="play-article-audio-btn"
+              type="button"
+              class="min-h-[36px] px-3.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-900/15 text-forest-800 text-xs font-bold shadow-2xs active:scale-95 transition"
+            >
+              🔊 Hear Noun
+            </button>
+          </div>
+
+          <!-- Article Buttons -->
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              data-article="der"
+              class="article-choice-btn min-h-[54px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-sm active:scale-95 transition flex flex-col items-center justify-center"
+            >
+              <span>der</span>
+              <span class="text-[10px] font-semibold text-blue-100">Blue · Masc.</span>
+            </button>
+            <button
+              type="button"
+              data-article="die"
+              class="article-choice-btn min-h-[54px] rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-sm active:scale-95 transition flex flex-col items-center justify-center"
+            >
+              <span>die</span>
+              <span class="text-[10px] font-semibold text-rose-100">Red · Fem.</span>
+            </button>
+            <button
+              type="button"
+              data-article="das"
+              class="article-choice-btn min-h-[54px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm active:scale-95 transition flex flex-col items-center justify-center"
+            >
+              <span>das</span>
+              <span class="text-[10px] font-semibold text-emerald-100">Green · Neut.</span>
+            </button>
+          </div>
+
+          <!-- Feedback & Next -->
+          <div id="article-feedback" class="hidden rounded-xl p-2.5 text-xs font-bold"></div>
+          <button
+            id="next-article-btn"
+            type="button"
+            class="w-full min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold active:scale-[0.99] transition"
+          >
+            Next Word →
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: PHRASE CARDS -->
+      <section id="tab-cards" class="tab-panel hidden space-y-2.5" aria-label="Phrase Cards">
+        <div class="bg-white rounded-2xl p-3.5 border border-emerald-900/10 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-slate-900">Quick Phrase Cards</h2>
+            <div class="flex gap-1">
+              <button type="button" data-card-filter="all" class="card-filter-btn min-h-[30px] px-2.5 rounded-full bg-forest-700 text-white text-[11px] font-bold">All</button>
+              <button type="button" data-card-filter="informal" class="card-filter-btn min-h-[30px] px-2.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">du</button>
+              <button type="button" data-card-filter="formal" class="card-filter-btn min-h-[30px] px-2.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">Sie</button>
+            </div>
+          </div>
+
+          <!-- Active Flashcard -->
+          <div class="rounded-2xl bg-gradient-to-b from-amber-50/70 to-white border border-amber-900/15 p-4 text-center space-y-2 min-h-[168px] flex flex-col justify-center">
+            <div class="flex items-center justify-center gap-1.5">
+              <span id="card-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                Informal · du
+              </span>
+              <span id="card-counter" class="text-[10px] font-bold text-slate-400">1 / 6</span>
+            </div>
+            <div id="card-german" class="text-lg font-extrabold text-slate-900 leading-snug">
+              Moin! Alles klar bei dir?
+            </div>
+            <div id="card-english" class="text-xs font-semibold text-slate-600">
+              Hey! Everything good with you?
+            </div>
+            <div id="card-note" class="text-[11px] text-forest-800 bg-emerald-50 rounded-xl px-2.5 py-1.5">
+              Friendly northern/everyday greeting with friends.
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              id="card-prev-btn"
+              type="button"
+              class="min-h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition"
+            >
+              ← Prev
+            </button>
+            <button
+              id="card-speak-btn"
+              type="button"
+              class="min-h-[42px] rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-bold active:scale-95 transition"
+            >
+              🔊 Speak
+            </button>
+            <button
+              id="card-next-btn"
+              type="button"
+              class="min-h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition"
+            >
+              Next →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: FOREST TRAIL & BADGES -->
+      <section id="tab-trail" class="tab-panel hidden space-y-2.5" aria-label="Forest Trail and Badges">
+        <div class="bg-white rounded-2xl p-3.5 border border-emerald-900/10 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">Forest Trail Milestones</h2>
+            <span id="badges-count-pill" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+              0 / 5 Badges
+            </span>
+          </div>
+
+          <div id="trail-milestones-list" class="space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-emerald-900/10 shadow-2xs space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Nature Badges</h3>
+          <div id="badges-grid" class="grid grid-cols-2 gap-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav id="bottom-nav" aria-label="Primary Sections" class="shrink-0 bg-white border-t border-emerald-900/12 px-1.5 py-1.5 grid grid-cols-4 gap-1 z-20">
+      <button type="button" data-tab="chat" class="nav-tab-btn min-h-[48px] rounded-xl bg-forest-700 text-white flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition">
+        <span class="text-sm leading-none" aria-hidden="true">💬</span>
+        <span>Roleplay</span>
+      </button>
+      <button type="button" data-tab="games" class="nav-tab-btn min-h-[48px] rounded-xl text-slate-600 hover:bg-emerald-50 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition">
+        <span class="text-sm leading-none" aria-hidden="true">🎨</span>
+        <span>Articles</span>
+      </button>
+      <button type="button" data-tab="cards" class="nav-tab-btn min-h-[48px] rounded-xl text-slate-600 hover:bg-emerald-50 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition">
+        <span class="text-sm leading-none" aria-hidden="true">🃏</span>
+        <span>Cards</span>
+      </button>
+      <button type="button" data-tab="trail" class="nav-tab-btn min-h-[48px] rounded-xl text-slate-600 hover:bg-emerald-50 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition">
+        <span class="text-sm leading-none" aria-hidden="true">🏅</span>
+        <span>Trail</span>
+      </button>
+    </nav>
+
+    <!-- Voice & Audio Settings Drawer -->
+    <div id="settings-backdrop" class="hidden fixed inset-0 bg-slate-950/55 z-40 flex items-end justify-center">
+      <div
+        id="settings-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        class="w-full max-w-[440px] max-h-[88dvh] bg-white rounded-t-3xl shadow-2xl flex flex-col overflow-hidden"
+      >
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
+          <div>
+            <h2 id="settings-title" class="text-sm font-extrabold text-slate-900">🎛️ Voice &amp; Audio Studio</h2>
+            <p class="text-[11px] text-slate-500">Gender voices, Warm↔Cool tone, SFX &amp; AI key</p>
+          </div>
+          <button
+            id="close-settings-btn"
+            type="button"
+            aria-label="Close Settings"
+            class="min-h-[36px] min-w-[36px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 overflow-y-auto space-y-3.5 text-xs">
+          <!-- Sound Effects (Web Audio API) -->
+          <div class="bg-emerald-50/70 rounded-2xl p-3 border border-emerald-900/10 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-extrabold text-slate-800">🔔 Sound Effects (Web Audio)</div>
+                <div class="text-[10px] text-slate-500">Clicks, chimes, mic tones &amp; badge fanfares</div>
+              </div>
+              <button
+                id="sfx-toggle-btn"
+                type="button"
+                class="min-h-[34px] px-3 rounded-full bg-emerald-600 text-white text-[11px] font-bold transition"
+              >
+                ON
+              </button>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-semibold text-slate-600">
+                <span>SFX Volume</span>
+                <span id="sfx-vol-val">70%</span>
+              </div>
+              <input id="sfx-vol-slider" type="range" min="0" max="1" step="0.05" value="0.7" class="w-full accent-forest-700" />
+            </div>
+          </div>
+
+          <!-- Voice Profile & Gender Filtering -->
+          <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-800">🎭 Mascot Voice Profile</div>
+                <div id="profile-target-label" class="text-[10px] font-bold text-amber-700 truncate">
+                  Editing: Olli Owl (Informal)
+                </div>
+              </div>
+              <button
+                id="separate-profile-btn"
+                type="button"
+                class="min-h-[32px] px-2.5 rounded-full bg-forest-700 text-white text-[10px] font-bold shrink-0 transition"
+              >
+                Separate: ON
+              </button>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-slate-800">🗣️ Voice Gender Filter</span>
+                <span id="voice-count-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                  0 voices
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Filter voices by gender">
+                <button type="button" data-gender="all" class="gender-btn min-h-[36px] rounded-xl bg-forest-700 text-white text-[11px] font-bold transition">
+                  All
+                </button>
+                <button type="button" data-gender="female" class="gender-btn min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold transition">
+                  ♀ Female
+                </button>
+                <button type="button" data-gender="male" class="gender-btn min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold transition">
+                  ♂ Male
+                </button>
+              </div>
+              <p id="gender-fallback-note" class="hidden text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-snug"></p>
+              <select
+                id="voice-select"
+                aria-label="Select speech voice"
+                class="w-full min-h-[40px] rounded-xl bg-white border border-slate-300 px-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600"
+              >
+                <option value="">Auto (Best German Voice)</option>
+              </select>
+            </div>
+
+            <!-- 5 One-Tap Tone Presets + Warm <-> Cool Slider -->
+            <div class="space-y-2 pt-1.5 border-t border-slate-200/80">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-slate-800">🌡️ Tone Modulation</span>
+                <span id="tone-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                  Friendly
+                </span>
+              </div>
+              <div class="grid grid-cols-5 gap-1" role="group" aria-label="Voice tone presets">
+                <button type="button" data-tone="warm" class="tone-preset-btn min-h-[34px] px-0.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-700 transition">Warm</button>
+                <button type="button" data-tone="friendly" class="tone-preset-btn min-h-[34px] px-0.5 rounded-xl bg-amber-500 border border-amber-500 text-[10px] font-bold text-white transition">Friendly</button>
+                <button type="button" data-tone="balanced" class="tone-preset-btn min-h-[34px] px-0.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-700 transition">Balanced</button>
+                <button type="button" data-tone="cool" class="tone-preset-btn min-h-[34px] px-0.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-700 transition">Cool</button>
+                <button type="button" data-tone="command" class="tone-preset-btn min-h-[34px] px-0.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-700 transition">Command</button>
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between text-[10px] font-bold">
+                  <span class="text-amber-700">☀️ Warm</span>
+                  <span id="tone-slider-readout" class="text-slate-600">-0.35</span>
+                  <span class="text-sky-700">❄️ Cool</span>
+                </div>
+                <input
+                  id="tone-slider"
+                  type="range"
+                  min="-1"
+                  max="1"
+                  step="0.05"
+                  value="-0.35"
+                  class="w-full h-2 rounded-lg appearance-none cursor-pointer"
+                  style="background: linear-gradient(90deg, #f59e0b 0%, #cbd5e1 50%, #0284c7 100%);"
+                />
+              </div>
+            </div>
+
+            <!-- Speed, Pitch & Speech Volume -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-semibold text-slate-600">
+                <span>Speaking Speed</span>
+                <span id="speed-slider-val">1.00x</span>
+              </div>
+              <input id="speed-slider" type="range" min="0.5" max="1.5" step="0.05" value="1.0" class="w-full accent-forest-700" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-semibold text-slate-600">
+                <span>Voice Pitch</span>
+                <span id="pitch-slider-val">1.08</span>
+              </div>
+              <input id="pitch-slider" type="range" min="0.7" max="1.4" step="0.05" value="1.08" class="w-full accent-forest-700" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-semibold text-slate-600">
+                <span>Speech Volume</span>
+                <span id="speech-vol-val">100%</span>
+              </div>
+              <input id="speech-vol-slider" type="range" min="0" max="1" step="0.05" value="1.0" class="w-full accent-forest-700" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="test-voice-btn" type="button" class="min-h-[40px] rounded-xl bg-forest-700 hover:bg-forest-800 text-white font-bold text-xs active:scale-95 transition">
+                🔊 Test Voice
+              </button>
+              <button id="reset-voice-btn" type="button" class="min-h-[40px] rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-xs active:scale-95 transition">
+                ↺ Reset Voice
+              </button>
+            </div>
+          </div>
+
+          <!-- Optional AI API Key -->
+          <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="api-key-input" class="font-extrabold text-slate-800">🤖 Optional Gemini API Key</label>
+              <span id="api-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                Offline Ready
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-500 leading-relaxed">
+              Works offline out of the box. Add a Gemini key if you want live cloud replies alongside the built-in coach.
+            </p>
+            <div class="flex gap-1.5">
+              <input
+                id="api-key-input"
+                type="password"
+                placeholder="AIza..."
+                class="flex-1 min-w-0 min-h-[38px] rounded-xl bg-white border border-slate-300 px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-forest-600"
+              />
+              <button id="save-api-btn" type="button" class="min-h-[38px] px-3 rounded-xl bg-forest-700 text-white font-bold text-xs shrink-0">
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PERSISTENCE KEYS & DATA MODELS
+    // =========================================================================
+    const STORAGE_KEYS = {
+      XP: 'deutschwald_v2_xp',
+      STREAK: 'deutschwald_v2_streak',
+      BADGES: 'deutschwald_v2_badges',
+      AUDIO: 'deutschwald_v2_audio',
+      API_KEY: 'deutschwald_v2_api_key',
+    };
+
+    const TONE_PRESETS = {
+      warm: {
+        label: 'Warm',
+        tone: -0.85,
+        pitch: 0.98,
+        rate: 0.94,
+        badgeClass: 'bg-amber-100 text-amber-900',
+        activeBtnClass: 'bg-amber-600 border-amber-600 text-white',
+      },
+      friendly: {
+        label: 'Friendly',
+        tone: -0.35,
+        pitch: 1.08,
+        rate: 1.02,
+        badgeClass: 'bg-amber-100 text-amber-800',
+        activeBtnClass: 'bg-amber-500 border-amber-500 text-white',
+      },
+      balanced: {
+        label: 'Balanced',
+        tone: 0.0,
+        pitch: 1.0,
+        rate: 1.0,
+        badgeClass: 'bg-slate-200 text-slate-800',
+        activeBtnClass: 'bg-slate-700 border-slate-700 text-white',
+      },
+      cool: {
+        label: 'Cool',
+        tone: 0.45,
+        pitch: 0.92,
+        rate: 0.98,
+        badgeClass: 'bg-sky-100 text-sky-900',
+        activeBtnClass: 'bg-sky-600 border-sky-600 text-white',
+      },
+      command: {
+        label: 'Command',
+        tone: 0.9,
+        pitch: 0.84,
+        rate: 0.92,
+        badgeClass: 'bg-indigo-100 text-indigo-900',
+        activeBtnClass: 'bg-indigo-700 border-indigo-700 text-white',
+      },
+    };
+
+    const FEMALE_HINTS = [
+      'anna', 'petra', 'marlene', 'vicki', 'katja', 'hedda', 'amelie',
+      'elena', 'helena', 'gisela', 'sabine', 'claudia', 'julia', 'lena',
+      'female', 'frau', 'wavenet-a', 'wavenet-c', 'wavenet-f', 'google deutsch',
+    ];
+
+    const MALE_HINTS = [
+      'stefan', 'conrad', 'killian', 'markus', 'hans', 'martin', 'klaus',
+      'daniel', 'yannick', 'florian', 'jonas', 'lukas', 'ralf',
+      'male', 'herr', 'wavenet-b', 'wavenet-d', 'wavenet-e',
+    ];
+
+    function getDefaultMascotVoice(mascot) {
+      if (mascot === 'robot') {
+        return {
+          genderFilter: 'all',
+          voiceURI: '',
+          tonePreset: 'cool',
+          toneValue: 0.45,
+          speechRate: 0.98,
+          speechPitch: 0.92,
+          speechVolume: 1.0,
+        };
+      }
+      return {
+        genderFilter: 'all',
+        voiceURI: '',
+        tonePreset: 'friendly',
+        toneValue: -0.35,
+        speechRate: 1.02,
+        speechPitch: 1.08,
+        speechVolume: 1.0,
+      };
+    }
+
+    function detectVoiceGender(voice) {
+      const hay = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
+      if (FEMALE_HINTS.some((h) => hay.includes(h))) return 'female';
+      if (MALE_HINTS.some((h) => hay.includes(h))) return 'male';
+      return 'unknown';
+    }
+
+    const SCENARIOS = {
+      greeting: {
+        owl: {
+          introDe: 'Moin! Alles klar bei dir? Wie läuft dein Tag im Wald?',
+          introEn: 'Hey! Everything good with you? How is your day going in the forest?',
+          suggestions: ['Alles klar, und bei dir?', 'Mir geht es gut, danke!', 'Moin! Was geht ab?'],
+          replies: [
+            {
+              de: 'Super, kein Ding! Im Alltag sagen wir oft „alles klar“ oder „passt“.',
+              en: 'Awesome, no biggie! In daily chat we often say "alles klar" or "passt".',
+            },
+            {
+              de: 'Stark! Wenn du locker bleibst, klingt dein Deutsch sofort natürlicher.',
+              en: 'Nice! When you stay relaxed, your German sounds natural right away.',
+            },
+          ],
+        },
+        robot: {
+          introDe: 'Guten Tag. Ich bin Robo-7. Bereit für den Dienstbericht?',
+          introEn: 'Good day. I am Robo-7. Ready for the duty report?',
+          suggestions: ['Guten Tag, bereit.', 'Jawohl, alles erledigt.', 'Darf ich kurz fragen?'],
+          replies: [
+            {
+              de: 'Sehr wohl. Ihre Meldung ist klar und höflich formuliert.',
+              en: 'Very well. Your report is phrased clearly and politely.',
+            },
+            {
+              de: 'Vielen Dank für Ihre Rückmeldung. Bitte fortfahren.',
+              en: 'Thank you for your response. Please continue.',
+            },
+          ],
+        },
+      },
+      officer_report: {
+        owl: {
+          introDe: 'Psst — vor dem Chef klingst du mit „Guten Tag“ viel cooler als mit „Moin“!',
+          introEn: 'Psst — in front of the boss, "Guten Tag" sounds way sharper than "Moin"!',
+          suggestions: ['Guten Tag, alles bereit.', 'Kein Problem, ich helfe.', 'Wie meinst du das?'],
+          replies: [
+            {
+              de: 'Genau so! Erst freundlich grüßen, dann kurz und klar antworten.',
+              en: 'Just like that! Greet politely first, then answer short and clear.',
+            },
+          ],
+        },
+        robot: {
+          introDe: 'Achtung: Bitte melden Sie den aktuellen Status mit „Sie“.',
+          introEn: 'Attention: Please report the current status using formal "Sie".',
+          suggestions: ['Der Auftrag ist erledigt.', 'Verstanden, ich kümmere mich.', 'Entschuldigung, bitte wiederholen.'],
+          replies: [
+            {
+              de: 'Ausgezeichnet. „Der Auftrag ist erledigt“ ist präzise und korrekt.',
+              en: 'Excellent. "The assignment is completed" is precise and accurate.',
+            },
+            {
+              de: 'Sehr gut. Mit „Entschuldigung, bitte wiederholen“ bleiben Sie stets respektvoll.',
+              en: 'Very good. With "Excuse me, please repeat" you stay respectful.',
+            },
+          ],
+        },
+      },
+      clarification: {
+        owl: {
+          introDe: 'Falls jemand zu schnell redet, sag einfach: „Noch mal langsam, bitte!“',
+          introEn: 'If someone talks too fast, just say: "Once more slowly, please!"',
+          suggestions: ['Noch mal langsam, bitte!', 'Was heißt das?', 'Alles verstanden!'],
+          replies: [
+            {
+              de: 'Besser fragen als raten! „Was heißt das?“ rettet dich in jedem Gespräch.',
+              en: 'Better to ask than guess! "What does that mean?" saves you in every chat.',
+            },
+          ],
+        },
+        robot: {
+          introDe: 'Falls eine Anweisung unklar ist, fragen Sie höflich nach.',
+          introEn: 'If an instruction is unclear, ask politely for clarification.',
+          suggestions: ['Können Sie das wiederholen?', 'Habe ich richtig verstanden?', 'Vielen Dank für die Hilfe.'],
+          replies: [
+            {
+              de: 'Korrekt. „Können Sie das wiederholen?“ ist höflich und eindeutig.',
+              en: 'Correct. "Could you repeat that?" is polite and clear.',
+            },
+          ],
+        },
+      },
+    };
+
+    const ARTICLE_WORDS = [
+      { emoji: '🪖', noun: 'Befehl', article: 'der', meaning: 'command / order' },
+      { emoji: '🌲', noun: 'Wald', article: 'der', meaning: 'forest' },
+      { emoji: '📄', noun: 'Meldung', article: 'die', meaning: 'report / message' },
+      { emoji: '🧭', noun: 'Karte', article: 'die', meaning: 'map / card' },
+      { emoji: '🛡️', noun: 'Schild', article: 'das', meaning: 'shield / sign' },
+      { emoji: '💬', noun: 'Wort', article: 'das', meaning: 'word' },
+    ];
+
+    const PHRASE_CARDS = [
+      {
+        register: 'informal',
+        badge: 'Olli · du / Slang',
+        german: 'Moin! Alles klar bei dir?',
+        english: 'Hey! Everything good with you?',
+        note: 'Casual everyday greeting; great with peers.',
+      },
+      {
+        register: 'informal',
+        badge: 'Olli · du / Slang',
+        german: 'Kein Ding, machen wir!',
+        english: 'No biggie, let’s do it!',
+        note: 'Relaxed way to say "no problem".',
+      },
+      {
+        register: 'informal',
+        badge: 'Olli · du / Slang',
+        german: 'Noch mal langsam, bitte!',
+        english: 'Say it slowly again, please!',
+        note: 'Super useful when native speakers talk fast.',
+      },
+      {
+        register: 'formal',
+        badge: 'Robo-7 · Sie / Formal',
+        german: 'Guten Tag, wie kann ich helfen?',
+        english: 'Good day, how may I help?',
+        note: 'Polite, clear opening for superiors or officials.',
+      },
+      {
+        register: 'formal',
+        badge: 'Robo-7 · Sie / Formal',
+        german: 'Verstanden, ich erledige das sofort.',
+        english: 'Understood, I will take care of that right away.',
+        note: 'Crisp, dependable response for duties.',
+      },
+      {
+        register: 'formal',
+        badge: 'Robo-7 · Sie / Formal',
+        german: 'Vielen Dank für Ihre Zeit.',
+        english: 'Thank you very much for your time.',
+        note: 'Courteous closing with higher officers.',
+      },
+    ];
+
+    const TRAIL_MILESTONES = [
+      { xp: 0, title: '🌱 Seedling Glade', desc: 'Start your German forest journey' },
+      { xp: 30, title: '🌿 Mossy Path', desc: 'Earn 30 XP in chat, cards, or articles' },
+      { xp: 70, title: '🌲 Pine Ridge', desc: 'Reach 70 XP and sharpen your reflexes' },
+      { xp: 120, title: '🏔️ Command Summit', desc: 'Reach 120 XP with dual-register mastery' },
+    ];
+
+    const BADGES = [
+      { id: 'first_word', icon: '🌰', name: 'First Words Acorn', reqXp: 10 },
+      { id: 'article_painter', icon: '🎨', name: 'Article Painter', reqXp: 25 },
+      { id: 'trail_walker', icon: '🌲', name: 'Forest Walker', reqXp: 50 },
+      { id: 'dual_voice', icon: '🦉', name: 'Dual-Voice Scout', reqXp: 80 },
+      { id: 'summit_owl', icon: '🏆', name: 'Summit Master', reqXp: 120 },
+    ];
+
+    // =========================================================================
+    // 2. LOAD SAVED STATE
+    // =========================================================================
+    const savedAudio = (() => {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.AUDIO) || '{}');
+      } catch {
+        return {};
+      }
+    })();
+
+    const savedBadges = (() => {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.BADGES) || '[]');
+      } catch {
+        return [];
+      }
+    })();
+
+    const state = {
+      mascot: 'owl', // 'owl' | 'robot'
+      activeTab: 'chat', // 'chat' | 'games' | 'cards' | 'trail'
+      scenario: 'greeting',
+      showEnglish: true,
+      xp: parseInt(localStorage.getItem(STORAGE_KEYS.XP) || '0', 10) || 0,
+      streak: parseInt(localStorage.getItem(STORAGE_KEYS.STREAK) || '1', 10) || 1,
+      badges: Array.isArray(savedBadges) ? savedBadges : [],
+      apiKey: localStorage.getItem(STORAGE_KEYS.API_KEY) || '',
+      audio: {
+        sfxEnabled: savedAudio.sfxEnabled !== undefined ? savedAudio.sfxEnabled : true,
+        sfxVolume: savedAudio.sfxVolume !== undefined ? savedAudio.sfxVolume : 0.7,
+        separateProfiles: savedAudio.separateProfiles !== undefined ? savedAudio.separateProfiles : true,
+        profiles: {
+          owl: { ...getDefaultMascotVoice('owl'), ...(savedAudio.profiles?.owl || {}) },
+          robot: { ...getDefaultMascotVoice('robot'), ...(savedAudio.profiles?.robot || {}) },
+        },
+        // Active profile fields
+        genderFilter: 'all',
+        voiceURI: '',
+        tonePreset: 'friendly',
+        toneValue: -0.35,
+        speechRate: 1.02,
+        speechPitch: 1.08,
+        speechVolume: 1.0,
+      },
+      chatMessages: [],
+      lastGermanText: '',
+      articleIndex: 0,
+      gameScore: 0,
+      gameStreak: 0,
+      cardFilter: 'all',
+      cardIndex: 0,
+    };
+
+    function syncActiveProfileFromMascot() {
+      const key = state.audio.separateProfiles ? state.mascot : 'owl';
+      const prof = state.audio.profiles[key] || getDefaultMascotVoice(key);
+      state.audio.genderFilter = prof.genderFilter;
+      state.audio.voiceURI = prof.voiceURI;
+      state.audio.tonePreset = prof.tonePreset;
+      state.audio.toneValue = prof.toneValue;
+      state.audio.speechRate = prof.speechRate;
+      state.audio.speechPitch = prof.speechPitch;
+      state.audio.speechVolume = prof.speechVolume;
+    }
+
+    function saveProfileAndAudio() {
+      const key = state.audio.separateProfiles ? state.mascot : 'owl';
+      state.audio.profiles[key] = {
+        genderFilter: state.audio.genderFilter,
+        voiceURI: state.audio.voiceURI,
+        tonePreset: state.audio.tonePreset,
+        toneValue: state.audio.toneValue,
+        speechRate: state.audio.speechRate,
+        speechPitch: state.audio.speechPitch,
+        speechVolume: state.audio.speechVolume,
+      };
+      if (!state.audio.separateProfiles) {
+        state.audio.profiles.robot = { ...state.audio.profiles.owl };
+      }
+      try {
+        localStorage.setItem(STORAGE_KEYS.AUDIO, JSON.stringify({
+          sfxEnabled: state.audio.sfxEnabled,
+          sfxVolume: state.audio.sfxVolume,
+          separateProfiles: state.audio.separateProfiles,
+          profiles: state.audio.profiles,
+        }));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    syncActiveProfileFromMascot();
+
+    // =========================================================================
+    // 3. WEB AUDIO API SOUND EFFECTS
+    // =========================================================================
+    const sfx = (() => {
+      let ctx = null;
+
+      function getCtx() {
+        if (!state.audio.sfxEnabled || state.audio.sfxVolume <= 0) return null;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!ctx) ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration = 0.08, type = 'sine', delay = 0, gainScale = 0.16) {
+        const audioCtx = getCtx();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        const vol = Math.max(0.001, state.audio.sfxVolume * gainScale);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        click: () => playTone(520, 0.055, 'triangle', 0, 0.12),
+        send: () => {
+          playTone(580, 0.06, 'sine', 0, 0.12);
+          playTone(760, 0.08, 'sine', 0.05, 0.12);
+        },
+        micStart: () => {
+          playTone(440, 0.07, 'sine', 0, 0.14);
+          playTone(660, 0.09, 'sine', 0.06, 0.14);
+        },
+        micStop: () => playTone(400, 0.08, 'sine', 0, 0.12),
+        correct: () => {
+          playTone(523.25, 0.09, 'triangle', 0, 0.16);
+          playTone(659.25, 0.09, 'triangle', 0.08, 0.16);
+          playTone(783.99, 0.15, 'triangle', 0.16, 0.18);
+        },
+        wrong: () => {
+          playTone(260, 0.12, 'sawtooth', 0, 0.1);
+          playTone(210, 0.16, 'sawtooth', 0.1, 0.1);
+        },
+        fanfare: () => {
+          playTone(523.25, 0.1, 'triangle', 0, 0.18);
+          playTone(659.25, 0.1, 'triangle', 0.09, 0.18);
+          playTone(783.99, 0.1, 'triangle', 0.18, 0.18);
+          playTone(1046.5, 0.24, 'triangle', 0.27, 0.2);
+        },
+      };
+    })();
+
+    // =========================================================================
+    // 4. TOAST, XP, TRAIL & BADGES
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message, tone = 'info') {
+      const banner = document.getElementById('toast-banner');
+      clearTimeout(toastTimer);
+      banner.textContent = message;
+      banner.className = 'shrink-0 px-3 py-1.5 text-[11px] font-bold text-center z-20 ' + (
+        tone === 'success'
+          ? 'bg-emerald-700 text-white'
+          : tone === 'warn'
+            ? 'bg-amber-500 text-slate-950'
+            : 'bg-slate-800 text-white'
+      );
+      banner.classList.remove('hidden');
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2400);
+    }
+
+    function awardXp(amount, reason = '') {
+      state.xp += amount;
+      try {
+        localStorage.setItem(STORAGE_KEYS.XP, String(state.xp));
+      } catch {
+        // Ignore storage errors
+      }
+
+      let unlockedAny = false;
+      BADGES.forEach((b) => {
+        if (state.xp >= b.reqXp && !state.badges.includes(b.id)) {
+          state.badges.push(b.id);
+          unlockedAny = true;
+          showToast(`🏅 Badge unlocked: ${b.icon} ${b.name}!`, 'success');
+        }
+      });
+
+      if (unlockedAny) {
+        sfx.fanfare();
+        try {
+          localStorage.setItem(STORAGE_KEYS.BADGES, JSON.stringify(state.badges));
+        } catch {
+          // Ignore storage errors
+        }
+      } else if (reason) {
+        showToast(`+${amount} XP · ${reason}`, 'success');
+      }
+
+      renderProgressUI();
+    }
+
+    function getCurrentMilestone() {
+      let current = TRAIL_MILESTONES[0];
+      for (const m of TRAIL_MILESTONES) {
+        if (state.xp >= m.xp) current = m;
+      }
+      return current;
+    }
+
+    function renderProgressUI() {
+      const milestone = getCurrentMilestone();
+      const maxXp = 120;
+      const pct = Math.min(100, Math.round((state.xp / maxXp) * 100));
+
+      document.getElementById('header-xp').textContent = `${state.xp} XP`;
+      document.getElementById('header-streak').textContent = `🔥 ${state.streak}d`;
+      document.getElementById('trail-milestone-label').textContent = milestone.title;
+      document.getElementById('trail-progress-text').textContent = `${state.xp} / ${maxXp} XP`;
+      document.getElementById('trail-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('badges-count-pill').textContent = `${state.badges.length} / ${BADGES.length} Badges`;
+
+      const milestonesContainer = document.getElementById('trail-milestones-list');
+      milestonesContainer.innerHTML = TRAIL_MILESTONES.map((m, idx) => {
+        const reached = state.xp >= m.xp;
+        const next = TRAIL_MILESTONES[idx + 1];
+        const isCurrent = reached && (!next || state.xp < next.xp);
+        return `
+          <div class="rounded-2xl p-2.5 border flex items-center justify-between gap-2 ${
+            reached
+              ? 'bg-emerald-50/80 border-emerald-600/30'
+              : 'bg-slate-50 border-slate-200/80 opacity-75'
+          }">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-slate-900 truncate">${m.title}</div>
+              <div class="text-[11px] text-slate-600 truncate">${m.desc}</div>
+            </div>
+            <span class="text-[10px] font-extrabold px-2 py-1 rounded-full shrink-0 ${
+              isCurrent
+                ? 'bg-forest-700 text-white'
+                : reached
+                  ? 'bg-emerald-200 text-emerald-950'
+                  : 'bg-slate-200 text-slate-600'
+            }">
+              ${isCurrent ? 'Active' : reached ? 'Done' : `${m.xp} XP`}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const badgesGrid = document.getElementById('badges-grid');
+      badgesGrid.innerHTML = BADGES.map((b) => {
+        const unlocked = state.badges.includes(b.id);
+        return `
+          <div class="rounded-2xl p-2.5 border text-center ${
+            unlocked
+              ? 'bg-amber-50/90 border-amber-400/60 badge-pop'
+              : 'bg-slate-50 border-slate-200 opacity-60'
+          }">
+            <div class="text-2xl leading-none mb-1" aria-hidden="true">${b.icon}</div>
+            <div class="text-[11px] font-extrabold text-slate-900 truncate">${b.name}</div>
+            <div class="text-[10px] font-semibold ${unlocked ? 'text-amber-800' : 'text-slate-500'}">
+              ${unlocked ? 'Unlocked' : `${b.reqXp} XP`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. SPEECH SYNTHESIS (TTS) & SPEECH RECOGNITION (STT)
+    // =========================================================================
+    function populateVoiceSelect() {
+      const select = document.getElementById('voice-select');
+      const countBadge = document.getElementById('voice-count-badge');
+      const fallbackNote = document.getElementById('gender-fallback-note');
+
+      if (!('speechSynthesis' in window)) {
+        countBadge.textContent = 'Unavailable';
+        return;
+      }
+
+      const allVoices = window.speechSynthesis.getVoices() || [];
+      const germanVoices = allVoices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
+      const pool = germanVoices.length > 0 ? germanVoices : allVoices;
+
+      const filter = state.audio.genderFilter || 'all';
+      let filtered = pool;
+      let fallbackUsed = false;
+
+      if (filter !== 'all') {
+        const matched = pool.filter((v) => detectVoiceGender(v) === filter);
+        if (matched.length > 0) {
+          filtered = matched;
+        } else {
+          filtered = pool;
+          fallbackUsed = true;
+        }
+      }
+
+      countBadge.textContent = `${filtered.length} voice${filtered.length === 1 ? '' : 's'}`;
+      if (fallbackUsed) {
+        fallbackNote.textContent = `No dedicated ${filter} German voice found here — pitch & tone modulation will adapt automatically.`;
+        fallbackNote.classList.remove('hidden');
+      } else {
+        fallbackNote.classList.add('hidden');
+      }
+
+      const currentURI = state.audio.voiceURI;
+      select.innerHTML = '<option value="">Auto (Best German Voice)</option>';
+      filtered.forEach((v) => {
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        const g = detectVoiceGender(v);
+        const icon = g === 'female' ? '♀ ' : g === 'male' ? '♂ ' : '';
+        opt.textContent = `${icon}${v.name} (${v.lang})`;
+        if (v.voiceURI === currentURI) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function speakGerman(text) {
+      if (!text) return;
+      state.lastGermanText = text;
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech synthesis not supported in this browser.', 'warn');
+        return;
+      }
+
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'de-DE';
+        utter.rate = Math.max(0.5, Math.min(1.5, state.audio.speechRate));
+        utter.volume = Math.max(0, Math.min(1, state.audio.speechVolume));
+
+        const voices = window.speechSynthesis.getVoices() || [];
+        let chosen = voices.find((v) => v.voiceURI === state.audio.voiceURI);
+        if (!chosen) {
+          const deVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
+          if (state.audio.genderFilter !== 'all') {
+            chosen = deVoices.find((v) => detectVoiceGender(v) === state.audio.genderFilter);
+          }
+          if (!chosen) chosen = deVoices[0] || voices[0];
+        }
+        if (chosen) utter.voice = chosen;
+
+        let pitch = state.audio.speechPitch;
+        if (state.audio.genderFilter === 'female' && chosen && detectVoiceGender(chosen) !== 'female') {
+          pitch = Math.min(1.4, pitch + 0.14);
+        } else if (state.audio.genderFilter === 'male' && chosen && detectVoiceGender(chosen) !== 'male') {
+          pitch = Math.max(0.7, pitch - 0.14);
+        }
+        utter.pitch = Math.max(0.7, Math.min(1.4, pitch));
+
+        window.speechSynthesis.speak(utter);
+      } catch {
+        showToast('Unable to play German audio right now.', 'warn');
+      }
+    }
+
+    let recognition = null;
+    let isListening = false;
+
+    function stopSpeechRecognition() {
+      isListening = false;
+      const micBtn = document.getElementById('mic-btn');
+      const micLabel = document.getElementById('mic-label');
+      const sttStatus = document.getElementById('stt-status');
+      micBtn.classList.remove('mic-listening');
+      micLabel.textContent = 'Speak';
+      sttStatus.textContent = 'Web Speech API ready · Tap 🎙️ to speak German (de-DE)';
+      if (recognition) {
+        try {
+          recognition.stop();
+        } catch {
+          // Ignore stop errors
+        }
+      }
+    }
+
+    function toggleSpeechRecognition() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Microphone STT unavailable here — type your reply instead.', 'warn');
+        return;
+      }
+
+      if (isListening) {
+        sfx.micStop();
+        stopSpeechRecognition();
+        return;
+      }
+
+      sfx.micStart();
+      isListening = true;
+      const micBtn = document.getElementById('mic-btn');
+      const micLabel = document.getElementById('mic-label');
+      const sttStatus = document.getElementById('stt-status');
+      micBtn.classList.add('mic-listening');
+      micLabel.textContent = 'Stop';
+      sttStatus.textContent = 'Listening in German (de-DE)... speak now';
+
+      recognition = new SpeechRec();
+      recognition.lang = 'de-DE';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        const input = document.getElementById('chat-input');
+        input.value = transcript;
+        stopSpeechRecognition();
+        if (transcript.trim()) {
+          handleUserChatMessage(transcript.trim(), true);
+        }
+      };
+
+      recognition.onerror = () => {
+        stopSpeechRecognition();
+        showToast('Could not capture voice — try typing or checking mic permission.', 'warn');
+      };
+
+      recognition.onend = () => {
+        if (isListening) stopSpeechRecognition();
+      };
+
+      try {
+        recognition.start();
+      } catch {
+        stopSpeechRecognition();
+        showToast('Microphone could not start.', 'warn');
+      }
+    }
+
+    // =========================================================================
+    // 6. MASCOT, ROLEPLAY CHAT, ARTICLE GAME & PHRASE CARDS
+    // =========================================================================
+    function applyMascotTheme() {
+      const owlBtn = document.getElementById('mascot-owl-btn');
+      const robotBtn = document.getElementById('mascot-robot-btn');
+      const pill = document.getElementById('register-pill');
+      const subtitle = document.getElementById('header-subtitle');
+
+      if (state.mascot === 'owl') {
+        owlBtn.className = 'min-h-[40px] px-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.98]';
+        robotBtn.className = 'min-h-[40px] px-2.5 rounded-xl bg-white/10 text-emerald-50 hover:bg-white/20 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]';
+        pill.textContent = 'du · Slang';
+        pill.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-400/90 text-slate-900 shrink-0';
+        subtitle.textContent = 'Olli the Owl · Everyday & Slang';
+      } else {
+        robotBtn.className = 'min-h-[40px] px-2.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.98]';
+        owlBtn.className = 'min-h-[40px] px-2.5 rounded-xl bg-white/10 text-emerald-50 hover:bg-white/20 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]';
+        pill.textContent = 'Sie · Formal';
+        pill.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-300 text-slate-950 shrink-0';
+        subtitle.textContent = 'Robo-7 · Polite & Official';
+      }
+    }
+
+    function loadScenario(autoSpeak = false) {
+      const scene = SCENARIOS[state.scenario]?.[state.mascot] || SCENARIOS.greeting.owl;
+      state.chatMessages = [
+        {
+          sender: 'mascot',
+          german: scene.introDe,
+          english: scene.introEn,
+        },
+      ];
+      renderChatFeed();
+      renderQuickReplies(scene.suggestions);
+      if (autoSpeak) {
+        speakGerman(scene.introDe);
+      }
+    }
+
+    function renderChatFeed() {
+      const feed = document.getElementById('chat-feed');
+      const isOwl = state.mascot === 'owl';
+      feed.innerHTML = state.chatMessages.map((msg) => {
+        if (msg.sender === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[82%] rounded-2xl rounded-br-sm bg-forest-700 text-white px-3 py-2 text-xs font-medium shadow-2xs">
+                ${escapeHtml(msg.text)}
+              </div>
+            </div>
+          `;
+        }
+        const avatar = isOwl ? '🦉' : '🤖';
+        const bubbleTone = isOwl
+          ? 'bg-amber-50/90 border-amber-300/60 text-slate-900'
+          : 'bg-sky-50/90 border-sky-300/60 text-slate-900';
+        return `
+          <div class="flex items-start gap-2">
+            <div class="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center text-sm shrink-0 mt-0.5" aria-hidden="true">${avatar}</div>
+            <div class="max-w-[84%] rounded-2xl rounded-tl-sm border ${bubbleTone} px-3 py-2 space-y-1 shadow-2xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-extrabold leading-snug">${escapeHtml(msg.german)}</div>
+                <button
+                  type="button"
+                  data-speak="${escapeAttr(msg.german)}"
+                  aria-label="Speak line"
+                  class="msg-speak-btn min-h-[26px] min-w-[26px] rounded-lg bg-white/80 hover:bg-white text-[11px] flex items-center justify-center shrink-0"
+                >
+                  🔊
+                </button>
+              </div>
+              ${state.showEnglish && msg.english ? `<div class="text-[11px] text-slate-600 leading-snug">${escapeHtml(msg.english)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      feed.querySelectorAll('.msg-speak-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          speakGerman(btn.dataset.speak || '');
+        });
+      });
+
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function renderQuickReplies(suggestions = []) {
+      const container = document.getElementById('quick-replies');
+      container.innerHTML = suggestions.map((s) => `
+        <button
+          type="button"
+          data-reply="${escapeAttr(s)}"
+          class="quick-reply-btn min-h-[34px] px-3 rounded-full bg-white hover:bg-emerald-50 border border-emerald-900/15 text-[11px] font-bold text-forest-800 whitespace-nowrap shrink-0 active:scale-95 transition"
+        >
+          ${escapeHtml(s)}
+        </button>
+      `).join('');
+
+      container.querySelectorAll('.quick-reply-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          handleUserChatMessage(btn.dataset.reply || '', false);
+        });
+      });
+    }
+
+    async function handleUserChatMessage(text, fromVoice = false) {
+      const clean = text.trim();
+      if (!clean) return;
+      sfx.send();
+
+      state.chatMessages.push({ sender: 'user', text: clean });
+      document.getElementById('chat-input').value = '';
+      renderChatFeed();
+      awardXp(10, fromVoice ? 'Voice reply' : 'Chat practice');
+
+      const scene = SCENARIOS[state.scenario]?.[state.mascot] || SCENARIOS.greeting.owl;
+      const fallbackReply = scene.replies[Math.floor(Math.random() * scene.replies.length)] || {
+        de: 'Sehr gut! Weiter so.',
+        en: 'Very good! Keep it up.',
+      };
+
+      let replyDe = fallbackReply.de;
+      let replyEn = fallbackReply.en;
+
+      if (state.apiKey) {
+        try {
+          const personaPrompt = state.mascot === 'owl'
+            ? 'You are Olli, a warm friendly owl teaching casual German (du) and everyday slang.'
+            : 'You are Robo-7, a polite robot teaching formal respectful German (Sie) for speaking with higher officers.';
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [{
+                    text: `${personaPrompt} Reply briefly in JSON with {"de":"...","en":"..."} to: "${clean}"`,
+                  }],
+                }],
+              }),
+            }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed.de) {
+                replyDe = parsed.de;
+                replyEn = parsed.en || '';
+              }
+            }
+          }
+        } catch {
+          // Seamless fallback to offline reply
+        }
+      }
+
+      state.chatMessages.push({
+        sender: 'mascot',
+        german: replyDe,
+        english: replyEn,
+      });
+      renderChatFeed();
+      speakGerman(replyDe);
+    }
+
+    // Color Article Sorter
+    function renderArticleRound() {
+      const item = ARTICLE_WORDS[state.articleIndex % ARTICLE_WORDS.length];
+      document.getElementById('article-emoji').textContent = item.emoji;
+      document.getElementById('article-noun').textContent = item.noun;
+      document.getElementById('article-meaning').textContent = item.meaning;
+      const fb = document.getElementById('article-feedback');
+      fb.classList.add('hidden');
+      fb.textContent = '';
+    }
+
+    function checkArticleAnswer(chosen) {
+      const item = ARTICLE_WORDS[state.articleIndex % ARTICLE_WORDS.length];
+      const fb = document.getElementById('article-feedback');
+      fb.classList.remove('hidden');
+
+      if (chosen === item.article) {
+        sfx.correct();
+        state.gameScore += 15;
+        state.gameStreak += 1;
+        fb.className = 'rounded-xl p-2.5 text-xs font-bold bg-emerald-100 text-emerald-950';
+        fb.textContent = `Richtig! "${item.article} ${item.noun}" (${item.meaning}) · +15 XP`;
+        speakGerman(`${item.article} ${item.noun}`);
+        awardXp(15, 'Article match');
+      } else {
+        sfx.wrong();
+        state.gameStreak = 0;
+        fb.className = 'rounded-xl p-2.5 text-xs font-bold bg-rose-100 text-rose-950';
+        fb.textContent = `Not quite — it's "${item.article} ${item.noun}" (${item.meaning}).`;
+        speakGerman(`${item.article} ${item.noun}`);
+      }
+
+      document.getElementById('game-score-label').textContent = `Score: ${state.gameScore}`;
+      document.getElementById('game-streak-label').textContent = `Streak: ${state.gameStreak}`;
+    }
+
+    // Phrase Cards
+    function getFilteredCards() {
+      if (state.cardFilter === 'all') return PHRASE_CARDS;
+      return PHRASE_CARDS.filter((c) => c.register === state.cardFilter);
+    }
+
+    function renderPhraseCard() {
+      const list = getFilteredCards();
+      const idx = ((state.cardIndex % list.length) + list.length) % list.length;
+      state.cardIndex = idx;
+      const card = list[idx];
+
+      document.getElementById('card-badge').textContent = card.badge;
+      document.getElementById('card-badge').className = card.register === 'formal'
+        ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-900'
+        : 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900';
+      document.getElementById('card-counter').textContent = `${idx + 1} / ${list.length}`;
+      document.getElementById('card-german').textContent = card.german;
+      document.getElementById('card-english').textContent = card.english;
+      document.getElementById('card-note').textContent = card.note;
+    }
+
+    // =========================================================================
+    // 7. VOICE & AUDIO SETTINGS DRAWER CONTROLS
+    // =========================================================================
+    function applyToneValue(val, presetKey = null) {
+      const clamped = Math.max(-1, Math.min(1, parseFloat(val)));
+      state.audio.toneValue = clamped;
+
+      if (presetKey && TONE_PRESETS[presetKey]) {
+        const p = TONE_PRESETS[presetKey];
+        state.audio.tonePreset = presetKey;
+        state.audio.speechPitch = p.pitch;
+        state.audio.speechRate = p.rate;
+      } else {
+        // Warm (-1) <-> Cool (+1) continuous modulation of pitch & speed
+        state.audio.speechPitch = Math.round((1.0 - clamped * 0.16) * 20) / 20;
+        state.audio.speechRate = Math.round((1.0 - Math.abs(clamped) * 0.06) * 20) / 20;
+        state.audio.tonePreset =
+          clamped <= -0.6 ? 'warm' :
+          clamped <= -0.15 ? 'friendly' :
+          clamped < 0.25 ? 'balanced' :
+          clamped < 0.7 ? 'cool' : 'command';
+      }
+
+      saveProfileAndAudio();
+      syncSettingsUI();
+    }
+
+    function syncSettingsUI() {
+      const sfxBtn = document.getElementById('sfx-toggle-btn');
+      sfxBtn.textContent = state.audio.sfxEnabled ? 'ON' : 'OFF';
+      sfxBtn.className = state.audio.sfxEnabled
+        ? 'min-h-[34px] px-3 rounded-full bg-emerald-600 text-white text-[11px] font-bold transition'
+        : 'min-h-[34px] px-3 rounded-full bg-slate-300 text-slate-700 text-[11px] font-bold transition';
+
+      document.getElementById('sfx-vol-slider').value = state.audio.sfxVolume;
+      document.getElementById('sfx-vol-val').textContent = `${Math.round(state.audio.sfxVolume * 100)}%`;
+
+      const sepBtn = document.getElementById('separate-profile-btn');
+      const targetLabel = document.getElementById('profile-target-label');
+      if (state.audio.separateProfiles) {
+        sepBtn.textContent = 'Separate: ON';
+        sepBtn.className = 'min-h-[32px] px-2.5 rounded-full bg-forest-700 text-white text-[10px] font-bold shrink-0 transition';
+        targetLabel.textContent = state.mascot === 'owl' ? 'Editing: Olli Owl (Informal)' : 'Editing: Robo-7 (Formal)';
+        targetLabel.className = state.mascot === 'owl'
+          ? 'text-[10px] font-bold text-amber-700 truncate'
+          : 'text-[10px] font-bold text-sky-700 truncate';
+      } else {
+        sepBtn.textContent = 'Shared: ON';
+        sepBtn.className = 'min-h-[32px] px-2.5 rounded-full bg-slate-600 text-white text-[10px] font-bold shrink-0 transition';
+        targetLabel.textContent = 'Shared across Olli & Robo-7';
+        targetLabel.className = 'text-[10px] font-bold text-slate-600 truncate';
+      }
+
+      document.querySelectorAll('.gender-btn').forEach((btn) => {
+        const active = btn.dataset.gender === state.audio.genderFilter;
+        btn.className = active
+          ? 'gender-btn min-h-[36px] rounded-xl bg-forest-700 text-white text-[11px] font-bold transition'
+          : 'gender-btn min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold transition';
+      });
+
+      const toneMeta = TONE_PRESETS[state.audio.tonePreset] || TONE_PRESETS.balanced;
+      const toneBadge = document.getElementById('tone-badge');
+      toneBadge.textContent = toneMeta.label;
+      toneBadge.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${toneMeta.badgeClass}`;
+
+      document.getElementById('tone-slider').value = state.audio.toneValue;
+      document.getElementById('tone-slider-readout').textContent = state.audio.toneValue.toFixed(2);
+
+      document.querySelectorAll('.tone-preset-btn').forEach((btn) => {
+        const key = btn.dataset.tone;
+        const active = key === state.audio.tonePreset;
+        btn.className = active
+          ? `tone-preset-btn min-h-[34px] px-0.5 rounded-xl border text-[10px] font-bold transition ${TONE_PRESETS[key].activeBtnClass}`
+          : 'tone-preset-btn min-h-[34px] px-0.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-700 transition';
+      });
+
+      document.getElementById('speed-slider').value = state.audio.speechRate;
+      document.getElementById('speed-slider-val').textContent = `${state.audio.speechRate.toFixed(2)}x`;
+      document.getElementById('speed-toggle-btn').textContent = `🐢 Speed: ${state.audio.speechRate.toFixed(2)}x`;
+
+      document.getElementById('pitch-slider').value = state.audio.speechPitch;
+      document.getElementById('pitch-slider-val').textContent = state.audio.speechPitch.toFixed(2);
+
+      document.getElementById('speech-vol-slider').value = state.audio.speechVolume;
+      document.getElementById('speech-vol-val').textContent = `${Math.round(state.audio.speechVolume * 100)}%`;
+
+      const apiBadge = document.getElementById('api-status-badge');
+      if (state.apiKey) {
+        apiBadge.textContent = 'Gemini Key Saved';
+        apiBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900';
+      } else {
+        apiBadge.textContent = 'Offline Ready';
+        apiBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+      }
+    }
+
+    function openSettingsDrawer() {
+      sfx.click();
+      populateVoiceSelect();
+      syncSettingsUI();
+      document.getElementById('api-key-input').value = state.apiKey;
+      document.getElementById('settings-backdrop').classList.remove('hidden');
+    }
+
+    function closeSettingsDrawer() {
+      sfx.click();
+      document.getElementById('settings-backdrop').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 8. TAB NAVIGATION & EVENT BINDINGS
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-tab-btn min-h-[48px] rounded-xl bg-forest-700 text-white flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition'
+          : 'nav-tab-btn min-h-[48px] rounded-xl text-slate-600 hover:bg-emerald-50 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition';
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    function bindEvents() {
+      // Bottom navigation
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          switchTab(btn.dataset.tab);
+        });
+      });
+
+      // Mascot switcher
+      document.getElementById('mascot-owl-btn').addEventListener('click', () => {
+        if (state.mascot !== 'owl') {
+          sfx.click();
+          state.mascot = 'owl';
+          syncActiveProfileFromMascot();
+          populateVoiceSelect();
+          syncSettingsUI();
+          applyMascotTheme();
+          loadScenario(false);
+        }
+      });
+
+      document.getElementById('mascot-robot-btn').addEventListener('click', () => {
+        if (state.mascot !== 'robot') {
+          sfx.click();
+          state.mascot = 'robot';
+          syncActiveProfileFromMascot();
+          populateVoiceSelect();
+          syncSettingsUI();
+          applyMascotTheme();
+          loadScenario(false);
+        }
+      });
+
+      // Chat controls
+      document.getElementById('scenario-select').addEventListener('change', (e) => {
+        sfx.click();
+        state.scenario = e.target.value;
+        loadScenario(false);
+      });
+
+      document.getElementById('reset-chat-btn').addEventListener('click', () => {
+        sfx.click();
+        loadScenario(false);
+        showToast('Roleplay scenario reset.', 'info');
+      });
+
+      document.getElementById('speed-toggle-btn').addEventListener('click', () => {
+        sfx.click();
+        const speeds = [0.75, 1.0, 1.2];
+        const idx = speeds.findIndex((s) => Math.abs(s - state.audio.speechRate) < 0.04);
+        state.audio.speechRate = speeds[(idx + 1) % speeds.length];
+        saveProfileAndAudio();
+        syncSettingsUI();
+      });
+
+      document.getElementById('english-toggle-btn').addEventListener('click', (e) => {
+        sfx.click();
+        state.showEnglish = !state.showEnglish;
+        e.currentTarget.textContent = state.showEnglish ? '🌐 EN: ON' : '🌐 EN: OFF';
+        renderChatFeed();
+      });
+
+      document.getElementById('replay-last-btn').addEventListener('click', () => {
+        sfx.click();
+        const lastMascot = [...state.chatMessages].reverse().find((m) => m.sender === 'mascot');
+        speakGerman(lastMascot?.german || state.lastGermanText || 'Guten Tag');
+      });
+
+      document.getElementById('send-chat-btn').addEventListener('click', () => {
+        handleUserChatMessage(document.getElementById('chat-input').value, false);
+      });
+
+      document.getElementById('chat-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleUserChatMessage(e.target.value, false);
+        }
+      });
+
+      document.getElementById('mic-btn').addEventListener('click', toggleSpeechRecognition);
+
+      // Color Article Sorter
+      document.getElementById('play-article-audio-btn').addEventListener('click', () => {
+        sfx.click();
+        const item = ARTICLE_WORDS[state.articleIndex % ARTICLE_WORDS.length];
+        speakGerman(item.noun);
+      });
+
+      document.querySelectorAll('.article-choice-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          checkArticleAnswer(btn.dataset.article);
+        });
+      });
+
+      document.getElementById('next-article-btn').addEventListener('click', () => {
+        sfx.click();
+        state.articleIndex = (state.articleIndex + 1) % ARTICLE_WORDS.length;
+        renderArticleRound();
+      });
+
+      // Phrase Cards
+      document.querySelectorAll('.card-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          state.cardFilter = btn.dataset.cardFilter;
+          state.cardIndex = 0;
+          document.querySelectorAll('.card-filter-btn').forEach((b) => {
+            const active = b.dataset.cardFilter === state.cardFilter;
+            b.className = active
+              ? 'card-filter-btn min-h-[30px] px-2.5 rounded-full bg-forest-700 text-white text-[11px] font-bold'
+              : 'card-filter-btn min-h-[30px] px-2.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold';
+          });
+          renderPhraseCard();
+        });
+      });
+
+      document.getElementById('card-prev-btn').addEventListener('click', () => {
+        sfx.click();
+        state.cardIndex -= 1;
+        renderPhraseCard();
+      });
+
+      document.getElementById('card-next-btn').addEventListener('click', () => {
+        sfx.click();
+        state.cardIndex += 1;
+        renderPhraseCard();
+      });
+
+      document.getElementById('card-speak-btn').addEventListener('click', () => {
+        sfx.click();
+        const list = getFilteredCards();
+        const card = list[state.cardIndex % list.length];
+        if (card) {
+          speakGerman(card.german);
+          awardXp(5, 'Card audio');
+        }
+      });
+
+      // Settings Drawer
+      document.getElementById('open-settings-btn').addEventListener('click', openSettingsDrawer);
+      document.getElementById('close-settings-btn').addEventListener('click', closeSettingsDrawer);
+      document.getElementById('settings-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'settings-backdrop') closeSettingsDrawer();
+      });
+
+      document.getElementById('sfx-toggle-btn').addEventListener('click', () => {
+        state.audio.sfxEnabled = !state.audio.sfxEnabled;
+        saveProfileAndAudio();
+        syncSettingsUI();
+        if (state.audio.sfxEnabled) sfx.click();
+      });
+
+      document.getElementById('sfx-vol-slider').addEventListener('input', (e) => {
+        state.audio.sfxVolume = parseFloat(e.target.value);
+        saveProfileAndAudio();
+        syncSettingsUI();
+      });
+
+      document.getElementById('separate-profile-btn').addEventListener('click', () => {
+        sfx.click();
+        state.audio.separateProfiles = !state.audio.separateProfiles;
+        syncActiveProfileFromMascot();
+        saveProfileAndAudio();
+        populateVoiceSelect();
+        syncSettingsUI();
+      });
+
+      document.querySelectorAll('.gender-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          state.audio.genderFilter = btn.dataset.gender;
+          saveProfileAndAudio();
+          populateVoiceSelect();
+          syncSettingsUI();
+        });
+      });
+
+      document.getElementById('voice-select').addEventListener('change', (e) => {
+        sfx.click();
+        state.audio.voiceURI = e.target.value;
+        saveProfileAndAudio();
+      });
+
+      document.querySelectorAll('.tone-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          const key = btn.dataset.tone;
+          applyToneValue(TONE_PRESETS[key].tone, key);
+        });
+      });
+
+      document.getElementById('tone-slider').addEventListener('input', (e) => {
+        applyToneValue(parseFloat(e.target.value));
+      });
+
+      document.getElementById('speed-slider').addEventListener('input', (e) => {
+        state.audio.speechRate = parseFloat(e.target.value);
+        saveProfileAndAudio();
+        syncSettingsUI();
+      });
+
+      document.getElementById('pitch-slider').addEventListener('input', (e) => {
+        state.audio.speechPitch = parseFloat(e.target.value);
+        saveProfileAndAudio();
+        syncSettingsUI();
+      });
+
+      document.getElementById('speech-vol-slider').addEventListener('input', (e) => {
+        state.audio.speechVolume = parseFloat(e.target.value);
+        saveProfileAndAudio();
+        syncSettingsUI();
+      });
+
+      document.getElementById('test-voice-btn').addEventListener('click', () => {
+        sfx.click();
+        const sample = state.mascot === 'owl'
+          ? 'Moin! Alles klar? So klingt meine Stimme im Wald!'
+          : 'Guten Tag. So klingt die formelle Stimme von Robo-7.';
+        speakGerman(sample);
+      });
+
+      document.getElementById('reset-voice-btn').addEventListener('click', () => {
+        sfx.click();
+        state.audio.sfxEnabled = true;
+        state.audio.sfxVolume = 0.7;
+        state.audio.profiles.owl = getDefaultMascotVoice('owl');
+        state.audio.profiles.robot = getDefaultMascotVoice('robot');
+        syncActiveProfileFromMascot();
+        saveProfileAndAudio();
+        populateVoiceSelect();
+        syncSettingsUI();
+        showToast('Voice settings reset to defaults.', 'info');
+      });
+
+      document.getElementById('save-api-btn').addEventListener('click', () => {
+        sfx.click();
+        state.apiKey = document.getElementById('api-key-input').value.trim();
+        try {
+          if (state.apiKey) {
+            localStorage.setItem(STORAGE_KEYS.API_KEY, state.apiKey);
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.API_KEY);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+        syncSettingsUI();
+        showToast(state.apiKey ? 'Gemini API key saved.' : 'Cleared API key; offline coach active.', 'success');
+      });
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = populateVoiceSelect;
+      }
+    }
+
+    // Initialize App
+    bindEvents();
+    applyMascotTheme();
+    loadScenario(false);
+    renderArticleRound();
+    renderPhraseCard();
+    renderProgressUI();
+    populateVoiceSelect();
+    syncSettingsUI();
+  </script>
+</body>
+</html>
